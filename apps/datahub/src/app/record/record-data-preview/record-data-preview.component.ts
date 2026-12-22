@@ -8,6 +8,7 @@ import {
   OnDestroy,
   OnInit,
   inject,
+  viewChild,
 } from '@angular/core'
 import { MatTabsModule } from '@angular/material/tabs'
 import { DatavizConfigModel } from '@geonetwork-ui/common/domain/model/dataviz/dataviz-configuration.model'
@@ -35,7 +36,6 @@ import {
   startWith,
   Subscription,
   switchMap,
-  take,
 } from 'rxjs'
 
 marker('record.metadata.preview.config.idle')
@@ -73,6 +73,10 @@ export class RecordDataPreviewComponent implements OnInit, OnDestroy {
   private platformServiceInterface = inject(PlatformServiceInterface)
   private cdr = inject(ChangeDetectorRef)
 
+  mapView = viewChild<MapViewComponent>('mapView')
+  tableView = viewChild<DataViewComponent>('tableView')
+  chartView = viewChild<DataViewComponent>('chartView')
+
   @Input()
   set recordUuid(value: string) {
     this.recordUuid$.next(value)
@@ -101,7 +105,7 @@ export class RecordDataPreviewComponent implements OnInit, OnDestroy {
   selectedLink$ = new BehaviorSubject<DatasetOnlineResource>(null)
   selectedView$ = new BehaviorSubject(null)
   selectedIndex$ = new BehaviorSubject(0)
-  selectedTMSStyle$ = new BehaviorSubject(0)
+  firstViewDisplayed = false
 
   private mapAvailable$ = combineLatest([
     this.metadataViewFacade.mapApiLinks$,
@@ -229,6 +233,12 @@ export class RecordDataPreviewComponent implements OnInit, OnDestroy {
       })
   }
 
+  onTabAnimationDone() {
+    if (this.selectedView$.value !== null) {
+      this.firstViewDisplayed = true
+    }
+  }
+
   ngOnDestroy(): void {
     if (this.subscription) {
       this.subscription.unsubscribe()
@@ -293,30 +303,22 @@ export class RecordDataPreviewComponent implements OnInit, OnDestroy {
 
   saveDatavizConfig() {
     this.savingStatus = 'saving'
-    combineLatest([
-      this.selectedView$,
-      this.selectedLink$,
-      this.metadataViewFacade.chartConfig$,
-      this.selectedTMSStyle$,
-    ])
-      .pipe(
-        take(1),
-        map(([selectedView, selectedLink, chartConfig, selectedTMSStyle]) => {
-          return this.dataService.writeConfigAsJSON({
-            view: selectedView,
-            source: selectedLink,
-            chartConfig: selectedView === 'chart' ? chartConfig : null,
-            styleTMSIndex: selectedView === 'map' ? selectedTMSStyle : null,
-          })
-        }),
-        switchMap((config) =>
-          this.platformServiceInterface.attachFileToRecord(
-            this.recordUuid,
-            config,
-            true
-          )
-        )
-      )
+    const view = this.selectedView$.value
+    const config = (() => {
+      switch (view) {
+        case 'map':
+          return this.mapView().getDatavizConfig()
+        case 'table':
+          return this.tableView().getDatavizConfig()
+        case 'chart':
+          return this.chartView().getDatavizConfig()
+        default:
+          return { view, source: null }
+      }
+    })()
+    const fileConfig = this.dataService.writeConfigAsJSON(config)
+    this.platformServiceInterface
+      .attachFileToRecord(this.recordUuid, fileConfig, true)
       .subscribe({
         next: () => {
           this.savingStatus = 'saved'
@@ -343,8 +345,5 @@ export class RecordDataPreviewComponent implements OnInit, OnDestroy {
   }
   onSelectedLinkChange(link: DatasetOnlineResource) {
     this.selectedLink$.next(link)
-  }
-  onSelectedTMSStyleChange(index: number) {
-    this.selectedTMSStyle$.next(index)
   }
 }

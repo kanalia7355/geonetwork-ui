@@ -43,3 +43,15 @@
 .tab-header-label {
   @apply uppercase text-sm text-black opacity-75 hover:text-primary;
 }
+
+/* during the tab animation the leaving tab gets the height of the entering
+   one: its preserved content must not show a scrollbar */
+mat-tab-group ::ng-deep .mat-mdc-tab-body-content {
+  overflow: hidden;
+}
+
+/* a lazy tab content only shows after its tab is selected: until the first
+   view is displayed, keep the room of the preview to avoid a jump */
+mat-tab-group.first-view-pending ::ng-deep .mat-mdc-tab-body-wrapper {
+  min-height: 639px;
+}
