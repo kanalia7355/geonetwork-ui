@@ -394,6 +394,17 @@ describe('MdViewFacade', () => {
       const linksWithoutOgcApi = links.slice(0, -1)
       expect(result).toEqual(linksWithoutOgcApi)
     }))
+    it('should only check the OGC API links once for all subscribers', fakeAsync(() => {
+      const spy = jest
+        .spyOn(facade.dataService, 'getItemsFromOgcApi')
+        .mockResolvedValue([])
+      facade.geoDataLinksWithGeometry$.subscribe()
+      tick()
+      let result
+      facade.geoDataLinksWithGeometry$.subscribe((v) => (result = v))
+      expect(result).toEqual(links.slice(0, -1))
+      expect(spy).toHaveBeenCalledTimes(1)
+    }))
     it('should not return OGC links that do not have geometry', fakeAsync(() => {
       const values = {
         a: [

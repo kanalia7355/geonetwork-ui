@@ -187,7 +187,8 @@ export class MdViewFacade {
         toArray(),
         map((links) => links.filter((link) => link !== null))
       )
-    )
+    ),
+    shareReplay(1)
   )
 
   landingPageLinks$ = this.metadata$.pipe(
